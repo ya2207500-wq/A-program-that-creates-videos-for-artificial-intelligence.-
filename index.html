@@ -1,0 +1,170 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Video Studio</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#090d19;color:white;
+ font-family:Arial,sans-serif;padding:20px;
+}
+.container{max-width:850px;margin:auto}
+header{text-align:center;padding:25px}
+h1{color:#8b7cff;font-size:32px}
+.card{
+ background:#151c30;border:1px solid #293452;
+ border-radius:18px;padding:20px;margin:15px 0;
+}
+label{display:block;margin:15px 0 8px}
+input,textarea,select,button{
+ width:100%;padding:14px;border-radius:10px;
+ border:1px solid #394562;background:#0d1425;
+ color:white;font-size:16px;
+}
+textarea{min-height:110px;resize:vertical}
+button{
+ background:linear-gradient(90deg,#7257ff,#a044ff);
+ border:0;font-weight:bold;cursor:pointer;
+ margin-top:15px;
+}
+button:disabled{opacity:.5}
+.preview{
+ display:grid;grid-template-columns:repeat(2,1fr);
+ gap:10px;margin-top:15px;
+}
+.preview img,.preview video{
+ width:100%;border-radius:12px;
+ max-height:220px;object-fit:contain;background:#080b12;
+}
+#status{color:#a99aff;white-space:pre-wrap}
+#result video{width:100%;border-radius:12px}
+small{color:#aab4cc}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+ <h1>🎬 AI Video Studio</h1>
+ <p>حوّل أفكارك وصورك لفيديوهات بالذكاء الاصطناعي</p>
+ <small>استوديو صناعة الفيديوهات الإبداعية</small>
+</header>
+
+<div class="card">
+ <h2>📁 ارفع الصور والفيديوهات</h2>
+ <input id="files" type="file" accept="image/*,video/*" multiple>
+ <div class="preview" id="preview"></div>
+</div>
+
+<div class="card">
+ <h2>✨ اكتب فكرتك</h2>
+ <label>عايز الفيديو يكون عامل إزاي؟</label>
+ <textarea id="prompt" placeholder="مثلاً: حوّل الصور دي لفيديو سينمائي، بحركة كاميرا ناعمة وإضاءة احترافية..."></textarea>
+
+ <label>مدة الفيديو</label>
+ <select id="duration">
+  <option value="5">5 ثواني</option>
+  <option value="10">10 ثواني</option>
+  <option value="15">15 ثانية</option>
+  <option value="30">30 ثانية</option>
+ </select>
+
+ <label>جودة الفيديو المطلوبة</label>
+ <select id="quality">
+  <option value="720p">HD 720p</option>
+  <option value="1080p" selected>Full HD 1080p</option>
+  <option value="4K">4K Ultra HD</option>
+ </select>
+
+ <label>شكل الفيديو</label>
+ <select id="ratio">
+  <option value="16:9">عرضي 16:9</option>
+  <option value="9:16">طولي للموبايل وReels</option>
+  <option value="1:1">مربع 1:1</option>
+ </select>
+
+ <button id="generate">🚀 ابدأ صناعة الفيديو</button>
+ <p id="status"></p>
+</div>
+
+<div class="card" id="result">
+ <h2>🎥 الفيديو النهائي</h2>
+ <p>الفيديو الناتج هيظهر هنا بعد ربط خدمة الذكاء الاصطناعي.</p>
+</div>
+</div>
+
+<script>
+const filesInput=document.getElementById("files");
+const preview=document.getElementById("preview");
+const status=document.getElementById("status");
+const button=document.getElementById("generate");
+
+let selectedFiles=[];
+
+filesInput.addEventListener("change",()=>{
+ selectedFiles=Array.from(filesInput.files);
+ preview.innerHTML="";
+ selectedFiles.forEach(file=>{
+  const url=URL.createObjectURL(file);
+  const el=document.createElement(
+   file.type.startsWith("video/")?"video":"img"
+  );
+  el.src=url;
+  if(el.tagName==="VIDEO")el.controls=true;
+  preview.appendChild(el);
+ });
+});
+
+button.addEventListener("click",async()=>{
+ const prompt=document.getElementById("prompt").value.trim();
+
+ if(!selectedFiles.length){
+  status.textContent="ارفع صورة أو فيديو الأول.";
+  return;
+ }
+ if(!prompt){
+  status.textContent="اكتب وصف الفيديو اللي عايزه.";
+  return;
+ }
+
+ const data=new FormData();
+ selectedFiles.forEach(file=>data.append("files",file));
+ data.append("prompt",prompt);
+ data.append("duration",document.getElementById("duration").value);
+ data.append("quality",document.getElementById("quality").value);
+ data.append("ratio",document.getElementById("ratio").value);
+
+ button.disabled=true;
+ status.textContent="جاري إرسال طلبك...";
+
+ try{
+  const response=await fetch("/api/generate",{
+   method:"POST",
+   body:data
+  });
+
+  if(!response.ok)throw new Error("الخدمة غير متصلة.");
+
+  const result=await response.json();
+
+  if(result.videoUrl){
+   document.getElementById("result").innerHTML=
+    '<h2>🎥 الفيديو النهائي</h2>'+
+    '<video controls src="'+result.videoUrl+'"></video>'+
+    '<a href="'+result.videoUrl+'" download style="color:white">تحميل الفيديو</a>';
+   status.textContent="تم إنشاء الفيديو!";
+  }else{
+   status.textContent="الطلب اتبعت، لكن لسه مفيش رابط فيديو.";
+  }
+ }catch(error){
+  status.textContent=
+   "واجهة البرنامج جاهزة، لكن لازم نربط خدمة توليد فيديو AI بالسيرفر عشان التوليد الحقيقي يشتغل.";
+ }finally{
+  button.disabled=false;
+ }
+});
+</script>
+</body>
+</html>
